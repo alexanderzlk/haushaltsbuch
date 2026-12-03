@@ -1,0 +1,1814 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <title>Haushaltsbuch</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-subtle: #f8fafc;
+      --text: #0f172a;
+      --text-muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --green: #16a34a;
+      --red: #dc2626;
+      --red-bg: #fee2e2;
+      --border: #e2e8f0;
+      --radius: 16px;
+      --shadow: 0 4px 20px -2px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
+      line-height: 1.45;
+      overflow-x: hidden;
+      overscroll-behavior-x: none;
+    }
+
+    body.modal-open {
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .container { max-width: 960px; margin: 0 auto; }
+
+    .swipe-stage {
+      will-change: transform, opacity, filter;
+      transform: translate3d(0, 0, 0);
+      opacity: 1;
+      filter: blur(0px);
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .header-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    header h1 { margin: 0; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+
+    .sync-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--primary);
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    .sync-dot.active {
+      opacity: 1;
+      animation: pulseSync 1s infinite ease-in-out;
+    }
+    @keyframes pulseSync {
+      0%, 100% { transform: scale(0.85); opacity: 0.5; }
+      50% { transform: scale(1.25); opacity: 1; }
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Custom Dropdown */
+    .custom-dd {
+      position: relative;
+      display: inline-block;
+    }
+    .custom-dd.full { width: 100%; }
+
+    .custom-dd-trigger {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      min-width: 165px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .custom-dd.full .custom-dd-trigger {
+      width: 100%;
+      background: var(--surface-subtle);
+      box-shadow: none;
+      font-weight: 500;
+      font-size: 15px;
+      padding: 11px 14px;
+    }
+    .custom-dd-trigger:hover, .custom-dd.open .custom-dd-trigger {
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+    .custom-dd-chevron {
+      transition: transform 0.2s ease;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .custom-dd.open .custom-dd-chevron {
+      transform: rotate(180deg);
+      color: var(--primary);
+    }
+
+    .custom-dd-menu {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      min-width: 100%;
+      max-height: 250px;
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 6px;
+      box-shadow: 0 14px 32px rgba(15, 23, 42, 0.16);
+      z-index: 80;
+    }
+    .custom-dd.open .custom-dd-menu {
+      display: block;
+      animation: fadeDrop 0.14s ease-out;
+    }
+    @keyframes fadeDrop {
+      from { opacity: 0; transform: translateY(-4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .custom-dd-item {
+      padding: 9px 12px;
+      border-radius: 9px;
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+    .custom-dd-item:hover { background: var(--bg); }
+    .custom-dd-item.active {
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-weight: 700;
+    }
+
+    .btn-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--primary);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn-header:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+    }
+    .btn-header.secondary { color: var(--text); }
+    .btn-header.primary-solid {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+    .btn-header.primary-solid:hover {
+      background: var(--primary-hover);
+    }
+
+    @media (max-width: 680px) {
+      .desktop-only-btn { display: none; }
+    }
+
+    /* KPI-Karten */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      padding: 16px 18px;
+      border-radius: var(--radius);
+      border: 2px solid transparent;
+      box-shadow: var(--shadow);
+      transition: border-color 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
+    }
+    .kpi-card:not(.hero-card) {
+      border-color: var(--border);
+      cursor: pointer;
+      user-select: none;
+    }
+    .kpi-card:not(.hero-card):hover {
+      transform: translateY(-1px);
+      border-color: #cbd5e1;
+    }
+    .kpi-card.filter-active-income {
+      border-color: var(--green);
+      background: #f0fdf4;
+    }
+    .kpi-card.filter-active-expense {
+      border-color: var(--red);
+      background: #fef2f2;
+    }
+
+    .kpi-card.hero-card {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      border: none;
+    }
+    .kpi-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .hero-card .kpi-label { color: #94a3b8; }
+    .kpi-value {
+      font-size: 22px;
+      font-weight: 700;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-card .kpi-value { font-size: 32px; line-height: 1.15; }
+    .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+    .without-konsum-line {
+      font-size: 13px;
+      color: #94a3b8;
+      margin-top: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-konsum-row {
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+      padding-top: 10px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+      font-size: 14px;
+    }
+    .konsum-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255,255,255,0.16);
+      border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 10px;
+      padding: 4px 12px;
+    }
+    .konsum-input-wrap input {
+      width: 78px;
+      background: transparent;
+      border: none;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 16px;
+      text-align: right;
+      outline: none;
+    }
+    .konsum-input-wrap span {
+      font-size: 15px;
+      font-weight: 600;
+      margin-left: 4px;
+    }
+
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .hero-card .pos { color: #4ade80; }
+    .hero-card .neg { color: #f87171; }
+
+    @media (min-width: 760px) {
+      body { padding: 32px 24px; }
+      header h1 { font-size: 26px; }
+      .kpi-grid { grid-template-columns: 1.45fr 1fr 1fr; gap: 16px; }
+      .kpi-card.hero-card { grid-column: auto; }
+    }
+
+    /* Backdrop */
+    .backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.52);
+      backdrop-filter: blur(3px);
+      z-index: 40;
+    }
+    .backdrop.open { display: block; }
+
+    /* Zentriertes Modal */
+    .center-modal {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: calc(100% - 32px);
+      max-width: 440px;
+      max-height: 88vh;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      background: var(--surface);
+      border-radius: 22px;
+      border: 1px solid var(--border);
+      padding: 22px;
+      z-index: 55;
+      box-shadow: 0 24px 48px rgba(15, 23, 42, 0.28);
+    }
+    .center-modal.open {
+      display: block;
+      animation: popIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes popIn {
+      from { opacity: 0; transform: translate(-50%, -47%) scale(0.96); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+
+    .form-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    .form-header h2 { margin: 0; font-size: 17px; }
+    .modal-close-btn {
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      font-size: 16px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-close-btn:hover { background: var(--bg); }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--bg);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 14px;
+    }
+    .seg-btn {
+      border: none;
+      background: transparent;
+      padding: 9px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .seg-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+    .seg-btn.active[data-type="Ausgabe"] { color: var(--red); }
+    .seg-btn.active[data-type="Einnahme"] { color: var(--green); }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+    .field input[type="text"], .field input[type="number"] {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      font-size: 16px;
+      color: var(--text);
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .field input:focus {
+      outline: none;
+      border-color: var(--primary);
+      background: var(--surface);
+    }
+
+    .field input.input-error {
+      border-color: var(--red) !important;
+      background: #fef2f2 !important;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+      animation: shake 0.3s ease;
+    }
+    .error-hint-text {
+      display: none;
+      color: var(--red);
+      font-size: 12px;
+      font-weight: 600;
+      margin-top: 5px;
+    }
+    .error-hint-text.visible { display: block; }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+
+    .form-divider {
+      border: none;
+      border-top: 1px solid var(--border);
+      margin: 16px 0;
+    }
+
+    /* Monats-Pillen */
+    .pills-wrap { display: flex; flex-wrap: wrap; gap: 7px; }
+    .select-pill {
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 5px 11px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      user-select: none;
+    }
+    .select-pill:hover { border-color: #93c5fd; background: var(--primary-soft); }
+    .select-pill.selected {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.28);
+    }
+
+    .custom-months-box {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      background: var(--surface-subtle);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+    }
+    .month-quick-actions { display: flex; gap: 8px; margin-bottom: 8px; }
+    .mini-link {
+      background: none;
+      border: none;
+      padding: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--primary);
+      cursor: pointer;
+    }
+    .month-pills-scroll {
+      max-height: 155px;
+      overflow-y: auto;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 8px; }
+    .btn-submit {
+      flex: 1;
+      padding: 13px;
+      border-radius: 12px;
+      border: none;
+      background: var(--primary);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-submit:hover { background: var(--primary-hover); }
+    .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .btn-delete-modal {
+      padding: 13px 16px;
+      border-radius: 12px;
+      border: 1px solid #fecaca;
+      background: var(--red-bg);
+      color: var(--red);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-secondary-modal {
+      flex: 1;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--surface-subtle);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    /* Einklappbare Beitragsbox */
+    .list-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .list-header-bar {
+      padding: 12px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+      user-select: none;
+      background: var(--surface);
+    }
+    .list-header-bar:hover { background: var(--surface-subtle); }
+    .list-header-title {
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .filter-badge-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      background: var(--bg);
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    .collapse-btn {
+      background: var(--bg);
+      border: none;
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-muted);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .list-card.collapsed .collapse-btn { transform: rotate(-90deg); }
+    .list-card.collapsed .list-header-bar { border-bottom: none; }
+    .list-card.collapsed .list-collapsible-body { display: none; }
+
+    .list-toolbar {
+      padding: 10px 18px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface-subtle);
+    }
+    .search-input {
+      width: 100%;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 14px;
+    }
+    .search-input:focus { outline: none; border-color: var(--primary); }
+
+    /* Desktop-Tabelle */
+    .desktop-table { width: 100%; border-collapse: collapse; }
+    .desktop-table th, .desktop-table td {
+      padding: 10px 18px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+    .desktop-table th {
+      background: var(--surface-subtle);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .desktop-table tbody tr {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .desktop-table tbody tr:hover { background: #f8fafc; }
+    .desktop-table tbody tr:last-child td { border-bottom: none; }
+    .desktop-table tbody tr.type-bar-pos td:first-child { box-shadow: inset 3px 0 0 var(--green); }
+    .desktop-table tbody tr.type-bar-neg td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+
+    .right { text-align: right; }
+    .edit-hint { color: var(--text-muted); font-size: 13px; }
+
+    /* Mobile-Liste */
+    .mobile-list { display: none; }
+    .tx-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      cursor: pointer;
+    }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-item:active { background: var(--surface-subtle); }
+    .tx-item.type-bar-pos { box-shadow: inset 3px 0 0 var(--green); }
+    .tx-item.type-bar-neg { box-shadow: inset 3px 0 0 var(--red); }
+
+    .tx-left { min-width: 0; flex: 1; }
+    .tx-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tx-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .tx-amount { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+
+    .list-footer {
+      padding: 9px 18px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-align: right;
+    }
+
+    @media (max-width: 680px) {
+      .desktop-table { display: none; }
+      .mobile-list { display: block; }
+    }
+
+    .fab {
+      display: none;
+      position: fixed;
+      right: 20px;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      width: 58px;
+      height: 58px;
+      border-radius: 50%;
+      background: var(--primary);
+      color: #ffffff;
+      border: none;
+      padding: 0;
+      box-shadow: 0 8px 24px rgba(37, 99, 235, 0.4);
+      cursor: pointer;
+      z-index: 30;
+      align-items: center;
+      justify-content: center;
+    }
+    .fab:active { transform: scale(0.95); }
+    @media (max-width: 680px) { .fab { display: flex; } }
+
+    .empty-state { padding: 28px 20px; text-align: center; color: var(--text-muted); font-size: 14px; }
+    .toast {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-80px);
+      background: #0f172a;
+      color: #ffffff;
+      padding: 10px 18px;
+      border-radius: 99px;
+      font-size: 14px;
+      font-weight: 500;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+      transition: transform 0.25s ease;
+      z-index: 100;
+    }
+    .toast.show { transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div id="toast" class="toast">Gespeichert</div>
+  <div id="backdrop" class="backdrop" onclick="closeAllModals()"></div>
+
+  <!-- Einheitliches zentriertes Modal: Neuer Eintrag / Bearbeiten -->
+  <div id="formSheet" class="center-modal">
+    <div class="form-header">
+      <h2 id="formTitle">Neuer Eintrag</h2>
+      <button type="button" class="modal-close-btn" onclick="closeAllModals()">✕</button>
+    </div>
+
+    <form id="txForm" novalidate>
+      <div class="segmented">
+        <button type="button" class="seg-btn active" data-type="Ausgabe" onclick="setType('Ausgabe')">− Ausgabe</button>
+        <button type="button" class="seg-btn" data-type="Einnahme" onclick="setType('Einnahme')">+ Einnahme</button>
+      </div>
+      <input type="hidden" id="typ" value="Ausgabe">
+
+      <div class="field">
+        <label for="betrag">Betrag (€)</label>
+        <input type="text" inputmode="decimal" id="betrag" placeholder="0,00" autocomplete="off" oninput="sanitizeAmountInput(this)">
+        <div class="error-hint-text" id="betragErrorText">Bitte einen gültigen Betrag größer als 0,00 € eingeben.</div>
+      </div>
+
+      <hr class="form-divider">
+
+      <div class="field">
+        <label for="beschreibung">Beschreibung (optional)</label>
+        <input type="text" id="beschreibung" placeholder="z. B. Kaltmiete & Nebenkosten">
+      </div>
+
+      <div class="field">
+        <label>Für welche Monate übernehmen?</label>
+        <div class="custom-dd full" id="scopeDropdown"></div>
+
+        <div class="custom-months-box" id="customMonthsBox">
+          <div class="month-quick-actions">
+            <button type="button" class="mini-link" onclick="selectAllCustomMonths(true)">Alle auswählen</button>
+            <span>•</span>
+            <button type="button" class="mini-link" onclick="selectAllCustomMonths(false)">Zurücksetzen</button>
+          </div>
+          <div class="month-pills-scroll" id="customMonthsPills"></div>
+        </div>
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn-submit" id="submitBtn">Speichern</button>
+        <button type="button" class="btn-delete-modal" id="deleteBtn" style="display:none;" onclick="openConfirmDeleteModal()">Löschen</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Internes Bestätigungs-Modal für Löschen -->
+  <div id="confirmDeleteModal" class="center-modal" style="z-index: 70;">
+    <div class="form-header">
+      <h2>Eintrag löschen?</h2>
+      <button type="button" class="modal-close-btn" onclick="closeConfirmDeleteModal()">✕</button>
+    </div>
+    <p id="confirmDeleteText" style="margin: 0 0 18px; font-size: 14px; color: var(--text-muted);"></p>
+    <div class="btn-row">
+      <button type="button" class="btn-secondary-modal" onclick="closeConfirmDeleteModal()">Abbrechen</button>
+      <button type="button" class="btn-delete-modal" id="confirmDeleteExecBtn" onclick="executeDelete()">Endgültig löschen</button>
+    </div>
+  </div>
+
+  <!-- Modal: Neues Jahr anlegen -->
+  <div id="newYearModal" class="center-modal">
+    <div class="form-header">
+      <h2>Neues Jahr anlegen</h2>
+      <button type="button" class="modal-close-btn" onclick="closeAllModals()">✕</button>
+    </div>
+    <div class="field">
+      <label for="newYearInput">Jahr (alle 12 Monate werden erstellt)</label>
+      <input type="text" inputmode="numeric" id="newYearInput" value="2028" maxlength="4" oninput="this.value=this.value.replace(/[^0-9]/g,'')">
+    </div>
+    <div class="field">
+      <label>Referenz-Monat als Vorlage übernehmen</label>
+      <div class="custom-dd full" id="refMonthDropdown"></div>
+    </div>
+    <button type="button" class="btn-submit" id="createYearBtn" onclick="submitNewYear()">Alle 12 Monate erstellen</button>
+  </div>
+
+  <!-- Modal: Monate & Jahre verwalten -->
+  <div id="manageModal" class="center-modal">
+    <div class="form-header">
+      <h2>Monate & Jahre verwalten</h2>
+      <button type="button" class="modal-close-btn" onclick="closeAllModals()">✕</button>
+    </div>
+
+    <div class="field">
+      <label>Werte aus Referenz-Monat in Ziel-Monate kopieren</label>
+      <div class="custom-dd full" id="copySourceDropdown" style="margin-bottom: 10px;"></div>
+      <div class="pills-wrap" id="copyTargetsPills" style="max-height: 120px; overflow-y: auto; padding: 8px; background: var(--surface-subtle); border: 1px solid var(--border); border-radius: 12px;"></div>
+      <button type="button" class="btn-submit" id="copyMonthBtn" style="margin-top: 10px;" onclick="submitCopyMonth()">Werte in gewählte Monate übernehmen</button>
+    </div>
+
+    <hr class="form-divider">
+
+    <div class="field" style="margin-bottom: 0;">
+      <label>Monat oder komplettes Jahr löschen</label>
+      <div class="btn-row">
+        <button type="button" class="btn-delete-modal" style="flex:1;" id="delCurrentMonthBtn" onclick="askDeleteMonthOrYear('MONTH')">Aktuellen Monat löschen</button>
+        <button type="button" class="btn-delete-modal" style="flex:1;" id="delCurrentYearBtn" onclick="askDeleteMonthOrYear('YEAR')">Komplettes Jahr löschen</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <header>
+      <div class="header-title-wrap">
+        <h1>Haushaltsbuch</h1>
+        <span id="syncDot" class="sync-dot" title="Synchronisiert mit Google Sheets"></span>
+      </div>
+
+      <div class="header-actions">
+        <div class="custom-dd" id="headerMonthDropdown"></div>
+        <button type="button" class="btn-header primary-solid desktop-only-btn" onclick="openNewSheet()">+ Neuer Eintrag</button>
+        <button type="button" class="btn-header" onclick="openNewYearModal()">+ Neues Jahr</button>
+        <button type="button" class="btn-header secondary" onclick="openManageModal()">Verwalten</button>
+      </div>
+    </header>
+
+    <div id="swipeStage" class="swipe-stage">
+      <!-- KPI Übersicht -->
+      <section class="kpi-grid">
+        <div class="kpi-card hero-card">
+          <div class="kpi-label">Freier Überschuss</div>
+          <div class="kpi-value" id="freeSurplus">0,00 €</div>
+          <div class="without-konsum-line" id="withoutKonsumText">Ohne Konsum: 0,00 €</div>
+          <div class="hero-konsum-row">
+            <span>Konsum:</span>
+            <span class="konsum-input-wrap">
+              <input type="text" inputmode="decimal" id="konsumBudget" value="1000" oninput="onKonsumInput(this)" onblur="persistKonsumForCurrentMonth()">
+              <span>€</span>
+            </span>
+          </div>
+        </div>
+
+        <div class="kpi-card" id="incomeKpiCard" onclick="toggleKpiFilter('INCOME')">
+          <div class="kpi-label">Einnahmen</div>
+          <div class="kpi-value pos" id="totalIncome">0,00 €</div>
+          <div class="kpi-sub">In diesem Monat</div>
+        </div>
+
+        <div class="kpi-card filter-active-expense" id="expenseKpiCard" onclick="toggleKpiFilter('EXPENSE')">
+          <div class="kpi-label">Ausgaben</div>
+          <div class="kpi-value neg" id="totalExpense">0,00 €</div>
+          <div class="kpi-sub">Inkl. Konsum</div>
+        </div>
+      </section>
+
+      <!-- Einklappbare Beitragsbox -->
+      <main class="list-card" id="entriesCard">
+        <div class="list-header-bar" onclick="toggleEntriesCard()">
+          <div class="list-header-title">
+            <span>Beiträge</span>
+            <span class="filter-badge-label" id="activeFilterLabel">Ausgaben</span>
+          </div>
+          <button type="button" class="collapse-btn" aria-label="Ein-/Ausklappen">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <div class="list-collapsible-body">
+          <div class="list-toolbar">
+            <input type="search" id="searchInput" class="search-input" placeholder="Titel oder Betrag suchen..." oninput="renderDashboard()">
+          </div>
+
+          <div id="emptyState" class="empty-state">Lade Haushaltsbuch...</div>
+
+          <table class="desktop-table" id="desktopTable" style="display:none;">
+            <thead>
+              <tr>
+                <th>Beschreibung</th>
+                <th class="right">Betrag</th>
+                <th class="right"></th>
+              </tr>
+            </thead>
+            <tbody id="desktopBody"></tbody>
+          </table>
+
+          <div class="mobile-list" id="mobileBody"></div>
+
+          <div class="list-footer" id="listFooterCount">0 Posten</div>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile FAB -->
+  <button type="button" class="fab" onclick="openNewSheet()" aria-label="Neuer Eintrag">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+      <line x1="12" y1="5" x2="12" y2="19"></line>
+      <line x1="5" y1="12" x2="19" y2="12"></line>
+    </svg>
+  </button>
+
+  <script>
+    const fmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+    let selectedCustomMonths = new Set();
+    let selectedCopyTargets = new Set();
+    let monthsData = [];
+    let selectedSheetName = '';
+    let selectedScope = 'CURRENT';
+    let selectedRefMonth = '';
+    let selectedCopySource = '';
+    let activeFilter = 'EXPENSE';
+    let editingItem = null;
+    let currentDisplayedItems = [];
+    let pendingBulkDelete = null;
+    let pendingSyncRequests = 0;
+    let konsumSaveTimer = null;
+
+    function setSyncState(delta) {
+      pendingSyncRequests = Math.max(0, pendingSyncRequests + delta);
+      document.getElementById('syncDot').classList.toggle('active', pendingSyncRequests > 0);
+    }
+
+    // Zentrale Slide- & Blur-Animation für Monatswechsel (für Wischen UND Dropdown)
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let swipeAxis = null;
+    let isAnimatingSwipe = false;
+
+    const swipeStage = document.getElementById('swipeStage');
+    const SWIPE_THRESHOLD = 70;
+
+    function animateMonthChange(targetMonthName) {
+      if (!targetMonthName || targetMonthName === selectedSheetName) return;
+
+      const currentIdx = monthsData.findIndex(m => m.name === selectedSheetName);
+      const targetIdx = monthsData.findIndex(m => m.name === targetMonthName);
+
+      if (isAnimatingSwipe || currentIdx === -1 || targetIdx === -1) {
+        selectMonthByName(targetMonthName);
+        return;
+      }
+
+      isAnimatingSwipe = true;
+      // Späterer Monat (targetIdx > currentIdx) -> alter Monat gleitet nach links (-1), neuer kommt von rechts
+      // Früherer Monat (targetIdx < currentIdx) -> alter Monat gleitet nach rechts (+1), neuer kommt von links
+      const exitDir = targetIdx > currentIdx ? -1 : 1;
+
+      swipeStage.style.transition = 'transform 0.16s ease-in, opacity 0.16s ease-in, filter 0.16s ease-in';
+      swipeStage.style.transform = `translate3d(${exitDir * 95}px, 0, 0)`;
+      swipeStage.style.opacity = '0';
+      swipeStage.style.filter = 'blur(7px)';
+
+      setTimeout(() => {
+        selectMonthByName(targetMonthName);
+        swipeStage.style.transition = 'none';
+        swipeStage.style.transform = `translate3d(${-exitDir * 95}px, 0, 0)`;
+        swipeStage.style.opacity = '0';
+        swipeStage.style.filter = 'blur(6px)';
+
+        void swipeStage.offsetWidth;
+
+        swipeStage.style.transition = 'transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease-out, filter 0.24s ease-out';
+        swipeStage.style.transform = 'translate3d(0, 0, 0)';
+        swipeStage.style.opacity = '1';
+        swipeStage.style.filter = 'blur(0px)';
+
+        setTimeout(() => {
+          swipeStage.style.transition = '';
+          isAnimatingSwipe = false;
+        }, 250);
+      }, 160);
+    }
+
+    document.addEventListener('touchstart', function(e) {
+      if (isAnimatingSwipe || document.body.classList.contains('modal-open')) return;
+      if (e.target.closest('.custom-dd.open')) return;
+      if (e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+        swipeAxis = null;
+        swipeStage.style.transition = 'none';
+      }
+    }, { passive: true });
+
+    document.addEventListener('touchmove', function(e) {
+      if (isAnimatingSwipe || !touchStartX || document.body.classList.contains('modal-open')) return;
+      if (e.touches.length !== 1) return;
+
+      const dx = e.touches[0].clientX - touchStartX;
+      const dy = e.touches[0].clientY - touchStartY;
+
+      if (!swipeAxis) {
+        if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+        swipeAxis = Math.abs(dx) > Math.abs(dy) * 1.25 ? 'horizontal' : 'vertical';
+      }
+
+      if (swipeAxis !== 'horizontal') return;
+
+      const currentIdx = monthsData.findIndex(m => m.name === selectedSheetName);
+      if (currentIdx === -1) return;
+
+      const targetIdx = dx > 0 ? currentIdx - 1 : currentIdx + 1;
+      const hasTarget = targetIdx >= 0 && targetIdx < monthsData.length;
+
+      const resistance = hasTarget ? 0.55 : 0.14;
+      const visualShift = Math.max(-130, Math.min(130, dx * resistance));
+      const progress = Math.min(1, Math.abs(dx) / 220);
+
+      swipeStage.style.transform = `translate3d(${visualShift}px, 0, 0)`;
+      swipeStage.style.opacity = hasTarget ? String(1 - progress * 0.55) : '0.92';
+      swipeStage.style.filter = hasTarget ? `blur(${(progress * 5).toFixed(1)}px)` : 'blur(0px)';
+    }, { passive: true });
+
+    document.addEventListener('touchend', function(e) {
+      if (!touchStartX || isAnimatingSwipe) return;
+
+      const dx = e.changedTouches[0].clientX - touchStartX;
+      const wasHorizontal = swipeAxis === 'horizontal';
+      touchStartX = 0;
+      touchStartY = 0;
+      swipeAxis = null;
+
+      if (!wasHorizontal) return;
+
+      const currentIdx = monthsData.findIndex(m => m.name === selectedSheetName);
+      const targetIdx = dx > 0 ? currentIdx - 1 : currentIdx + 1;
+      const canSwitch = currentIdx !== -1 && targetIdx >= 0 && targetIdx < monthsData.length && Math.abs(dx) >= SWIPE_THRESHOLD;
+
+      if (canSwitch) {
+        animateMonthChange(monthsData[targetIdx].name);
+      } else {
+        swipeStage.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease';
+        swipeStage.style.transform = 'translate3d(0, 0, 0)';
+        swipeStage.style.opacity = '1';
+        swipeStage.style.filter = 'blur(0px)';
+      }
+    }, { passive: true });
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.custom-dd')) {
+        document.querySelectorAll('.custom-dd.open').forEach(dd => dd.classList.remove('open'));
+      }
+    });
+
+    function updateBodyModalLock() {
+      const anyOpen =
+        document.getElementById('formSheet').classList.contains('open') ||
+        document.getElementById('newYearModal').classList.contains('open') ||
+        document.getElementById('manageModal').classList.contains('open') ||
+        document.getElementById('confirmDeleteModal').classList.contains('open');
+
+      document.body.classList.toggle('modal-open', anyOpen);
+    }
+
+    function renderCustomDropdown(containerId, options, currentValue, onSelect) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const selectedOpt = options.find(o => o.value === currentValue) || options[0];
+      const labelText = selectedOpt ? selectedOpt.label : 'Auswählen...';
+
+      container.innerHTML = `
+        <button type="button" class="custom-dd-trigger">
+          <span>${labelText}</span>
+          <svg class="custom-dd-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="6 9 12 15 18 9"></polyline>
+          </svg>
+        </button>
+        <div class="custom-dd-menu">
+          ${options.map(o => `
+            <div class="custom-dd-item ${o.value === currentValue ? 'active' : ''}" data-val="${o.value}">
+              <span>${o.label}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+
+      const trigger = container.querySelector('.custom-dd-trigger');
+      const menu = container.querySelector('.custom-dd-menu');
+
+      trigger.onclick = (e) => {
+        e.stopPropagation();
+        const wasOpen = container.classList.contains('open');
+        document.querySelectorAll('.custom-dd.open').forEach(dd => dd.classList.remove('open'));
+        if (!wasOpen) {
+          container.classList.add('open');
+          const activeEl = menu.querySelector('.custom-dd-item.active');
+          if (activeEl) {
+            menu.scrollTop = activeEl.offsetTop - (menu.clientHeight / 2) + (activeEl.clientHeight / 2);
+          }
+        }
+      };
+
+      container.querySelectorAll('.custom-dd-item').forEach(item => {
+        item.onclick = (e) => {
+          e.stopPropagation();
+          container.classList.remove('open');
+          onSelect(item.dataset.val);
+        };
+      });
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function toggleEntriesCard() {
+      document.getElementById('entriesCard').classList.toggle('collapsed');
+    }
+
+    function onKonsumInput(el) {
+      el.value = el.value.replace(/[^0-9.,]/g, '');
+      const val = parseFloat(el.value.replace(',', '.')) || 0;
+      const monthObj = monthsData.find(m => m.name === selectedSheetName);
+      if (monthObj) {
+        monthObj.konsum = val;
+      }
+      renderDashboard();
+
+      clearTimeout(konsumSaveTimer);
+      konsumSaveTimer = setTimeout(() => {
+        persistKonsumForCurrentMonth();
+      }, 800);
+    }
+
+    function persistKonsumForCurrentMonth() {
+      clearTimeout(konsumSaveTimer);
+      if (!selectedSheetName) return;
+      const raw = document.getElementById('konsumBudget').value.replace(',', '.');
+      const val = Math.max(0, parseFloat(raw) || 0);
+
+      setSyncState(1);
+      google.script.run
+        .withSuccessHandler(() => setSyncState(-1))
+        .withFailureHandler(() => setSyncState(-1))
+        .saveMonthKonsum(selectedSheetName, val);
+    }
+
+    function sanitizeAmountInput(el) {
+      el.value = el.value.replace(/[^0-9.,]/g, '');
+      clearAmountError();
+    }
+
+    function clearAmountError() {
+      document.getElementById('betrag').classList.remove('input-error');
+      document.getElementById('betragErrorText').classList.remove('visible');
+    }
+
+    function showAmountError(msg) {
+      const input = document.getElementById('betrag');
+      const err = document.getElementById('betragErrorText');
+      err.textContent = msg || 'Bitte einen gültigen Betrag eingeben.';
+      input.classList.remove('input-error');
+      void input.offsetWidth;
+      input.classList.add('input-error');
+      err.classList.add('visible');
+      input.focus();
+    }
+
+    function openNewSheet() {
+      resetFormToNew();
+      document.getElementById('formSheet').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+      updateBodyModalLock();
+      setTimeout(() => document.getElementById('betrag').focus(), 150);
+    }
+
+    function closeAllModals() {
+      document.getElementById('formSheet').classList.remove('open');
+      document.getElementById('newYearModal').classList.remove('open');
+      document.getElementById('manageModal').classList.remove('open');
+      document.getElementById('confirmDeleteModal').classList.remove('open');
+      document.getElementById('backdrop').classList.remove('open');
+      pendingBulkDelete = null;
+      updateBodyModalLock();
+    }
+
+    function buildScopeDropdown() {
+      const scopeOptions = [
+        { value: 'CURRENT', label: 'Nur dieser Monat' },
+        { value: 'FUTURE', label: 'Dieser & alle zukünftigen Monate' },
+        { value: 'CUSTOM', label: 'Ausgewählte Monate...' }
+      ];
+      renderCustomDropdown('scopeDropdown', scopeOptions, selectedScope, (val) => {
+        selectedScope = val;
+        buildScopeDropdown();
+        document.getElementById('customMonthsBox').style.display = val === 'CUSTOM' ? 'block' : 'none';
+        if (val === 'CUSTOM') renderCustomMonthPills();
+      });
+    }
+
+    function openNewYearModal() {
+      const refOptions = monthsData.map(m => ({ value: m.name, label: `Vorlage: ${m.name}` }));
+      refOptions.push({ value: 'EMPTY', label: 'Leer starten (ohne Vorlage)' });
+
+      if (!selectedRefMonth || !refOptions.some(o => o.value === selectedRefMonth)) {
+        selectedRefMonth = selectedSheetName || (refOptions[0] ? refOptions[0].value : 'EMPTY');
+      }
+
+      const renderRefDD = () => {
+        renderCustomDropdown('refMonthDropdown', refOptions, selectedRefMonth, (val) => {
+          selectedRefMonth = val;
+          renderRefDD();
+        });
+      };
+      renderRefDD();
+
+      const years = monthsData
+        .map(m => parseInt(m.name.slice(-4), 10))
+        .filter(y => !isNaN(y));
+      if (years.length > 0) {
+        document.getElementById('newYearInput').value = Math.max(...years) + 1;
+      }
+
+      document.getElementById('newYearModal').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+      updateBodyModalLock();
+    }
+
+    function submitNewYear() {
+      const yearVal = document.getElementById('newYearInput').value.trim();
+      if (!yearVal || yearVal.length !== 4) {
+        showToast('Bitte gültiges Jahr eingeben');
+        return;
+      }
+
+      const btn = document.getElementById('createYearBtn');
+      btn.disabled = true;
+      btn.textContent = 'Erstelle 12 Monate...';
+
+      google.script.run
+        .withSuccessHandler(function(data) {
+          btn.disabled = false;
+          btn.textContent = 'Alle 12 Monate erstellen';
+          selectedSheetName = `Januar ${yearVal}`;
+          handleDataLoaded(data);
+          closeAllModals();
+          showToast(`Jahr ${yearVal} erstellt`);
+        })
+        .createNewYearWithReference(yearVal, selectedRefMonth);
+    }
+
+    function openManageModal() {
+      if (monthsData.length === 0) return;
+      selectedCopySource = selectedSheetName;
+      selectedCopyTargets.clear();
+
+      const srcOptions = monthsData.map(m => ({ value: m.name, label: `Quelle: ${m.name}` }));
+      const renderCopySrcDD = () => {
+        renderCustomDropdown('copySourceDropdown', srcOptions, selectedCopySource, (val) => {
+          selectedCopySource = val;
+          selectedCopyTargets.delete(val);
+          renderCopySrcDD();
+          renderCopyTargetsPills();
+        });
+      };
+      renderCopySrcDD();
+      renderCopyTargetsPills();
+
+      const currentYear = selectedSheetName.slice(-4);
+      document.getElementById('delCurrentMonthBtn').textContent = `"${selectedSheetName}" löschen`;
+      document.getElementById('delCurrentYearBtn').textContent = `Jahr ${currentYear} löschen`;
+
+      document.getElementById('manageModal').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+      updateBodyModalLock();
+    }
+
+    function renderCopyTargetsPills() {
+      const wrap = document.getElementById('copyTargetsPills');
+      wrap.innerHTML = '';
+      monthsData.forEach(m => {
+        if (m.name === selectedCopySource) return;
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'select-pill' + (selectedCopyTargets.has(m.name) ? ' selected' : '');
+        pill.textContent = m.name;
+        pill.onclick = () => {
+          if (selectedCopyTargets.has(m.name)) selectedCopyTargets.delete(m.name);
+          else selectedCopyTargets.add(m.name);
+          renderCopyTargetsPills();
+        };
+        wrap.appendChild(pill);
+      });
+    }
+
+    function submitCopyMonth() {
+      const targets = Array.from(selectedCopyTargets);
+      if (targets.length === 0) {
+        showToast('Bitte mindestens einen Ziel-Monat wählen');
+        return;
+      }
+      const btn = document.getElementById('copyMonthBtn');
+      btn.disabled = true;
+      btn.textContent = 'Übernehme Werte...';
+
+      google.script.run
+        .withSuccessHandler(function(data) {
+          btn.disabled = false;
+          btn.textContent = 'Werte in gewählte Monate übernehmen';
+          handleDataLoaded(data);
+          closeAllModals();
+          showToast(`Werte auf ${targets.length} Monat(e) übertragen`);
+        })
+        .copyMonthDataToTargets(selectedCopySource, targets);
+    }
+
+    function askDeleteMonthOrYear(mode) {
+      const currentYear = selectedSheetName.slice(-4);
+      pendingBulkDelete = {
+        mode: mode,
+        value: mode === 'MONTH' ? selectedSheetName : currentYear
+      };
+      document.getElementById('confirmDeleteText').textContent = mode === 'MONTH'
+        ? `Möchtest du das Tabellenblatt "${selectedSheetName}" inklusive aller Buchungen wirklich löschen?`
+        : `Möchtest du wirklich ALLE Monate des Jahres ${currentYear} unwiderruflich löschen?`;
+
+      document.getElementById('manageModal').classList.remove('open');
+      document.getElementById('confirmDeleteModal').classList.add('open');
+      updateBodyModalLock();
+    }
+
+    function setType(type) {
+      document.getElementById('typ').value = type;
+      document.querySelectorAll('.seg-btn[data-type]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.type === type);
+      });
+    }
+
+    function toggleKpiFilter(targetFilter) {
+      if (activeFilter === targetFilter) {
+        setFilter('ALL');
+      } else {
+        setFilter(targetFilter);
+      }
+      document.getElementById('entriesCard').classList.remove('collapsed');
+    }
+
+    function setFilter(filter) {
+      activeFilter = filter;
+      document.getElementById('incomeKpiCard').classList.toggle('filter-active-income', filter === 'INCOME');
+      document.getElementById('expenseKpiCard').classList.toggle('filter-active-expense', filter === 'EXPENSE');
+
+      const labelMap = { EXPENSE: 'Ausgaben', INCOME: 'Einnahmen', ALL: 'Alle' };
+      document.getElementById('activeFilterLabel').textContent = labelMap[filter] || 'Alle';
+
+      renderDashboard();
+    }
+
+    function selectMonthByName(monthName) {
+      selectedSheetName = monthName;
+      selectedCustomMonths = new Set([selectedSheetName]);
+      const monthObj = monthsData.find(m => m.name === selectedSheetName);
+      const savedKonsum = monthObj && typeof monthObj.konsum === 'number' ? monthObj.konsum : 1000;
+      document.getElementById('konsumBudget').value = String(savedKonsum).replace('.', ',');
+
+      buildMonthDropdown();
+      resetFormToNew();
+      renderDashboard();
+    }
+
+    function buildMonthDropdown() {
+      if (!monthsData.some(m => m.name === selectedSheetName) && monthsData.length > 0) {
+        selectedSheetName = monthsData[0].name;
+      }
+
+      const monthOptions = monthsData.map(m => ({ value: m.name, label: m.name }));
+      renderCustomDropdown('headerMonthDropdown', monthOptions, selectedSheetName, (val) => {
+        animateMonthChange(val);
+      });
+
+      renderCustomMonthPills();
+    }
+
+    function renderCustomMonthPills() {
+      const container = document.getElementById('customMonthsPills');
+      container.innerHTML = '';
+      if (selectedCustomMonths.size === 0 && selectedSheetName) {
+        selectedCustomMonths.add(selectedSheetName);
+      }
+
+      monthsData.forEach(m => {
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = 'select-pill' + (selectedCustomMonths.has(m.name) ? ' selected' : '');
+        pill.textContent = m.name;
+        pill.onclick = () => {
+          if (selectedCustomMonths.has(m.name)) selectedCustomMonths.delete(m.name);
+          else selectedCustomMonths.add(m.name);
+          renderCustomMonthPills();
+        };
+        container.appendChild(pill);
+      });
+    }
+
+    function selectAllCustomMonths(selectAll) {
+      selectedCustomMonths.clear();
+      if (selectAll) {
+        monthsData.forEach(m => selectedCustomMonths.add(m.name));
+      } else if (selectedSheetName) {
+        selectedCustomMonths.add(selectedSheetName);
+      }
+      renderCustomMonthPills();
+    }
+
+    function getTargetMonthsFromScope() {
+      const currentIdx = monthsData.findIndex(m => m.name === selectedSheetName);
+      if (selectedScope === 'CURRENT') return [selectedSheetName];
+      if (selectedScope === 'FUTURE') {
+        return currentIdx >= 0 ? monthsData.slice(currentIdx).map(m => m.name) : [selectedSheetName];
+      }
+      if (selectedScope === 'CUSTOM') {
+        const arr = Array.from(selectedCustomMonths);
+        return arr.length > 0 ? arr : [selectedSheetName];
+      }
+      return [selectedSheetName];
+    }
+
+    function openEditItem(index) {
+      const item = currentDisplayedItems[index];
+      if (!item) return;
+
+      editingItem = item;
+      clearAmountError();
+      document.getElementById('formTitle').textContent = 'Eintrag bearbeiten';
+      setType(item.betrag >= 0 ? 'Einnahme' : 'Ausgabe');
+      document.getElementById('betrag').value = Math.abs(item.betrag).toFixed(2).replace('.', ',');
+      document.getElementById('beschreibung').value = item.beschreibung;
+      selectedScope = 'CURRENT';
+      selectedCustomMonths = new Set([selectedSheetName]);
+      buildScopeDropdown();
+      document.getElementById('customMonthsBox').style.display = 'none';
+
+      document.getElementById('submitBtn').textContent = 'Änderung speichern';
+      document.getElementById('deleteBtn').style.display = 'inline-block';
+
+      document.getElementById('formSheet').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+      updateBodyModalLock();
+    }
+
+    function resetFormToNew() {
+      editingItem = null;
+      clearAmountError();
+      document.getElementById('formTitle').textContent = 'Neuer Eintrag';
+      setType('Ausgabe');
+      document.getElementById('betrag').value = '';
+      document.getElementById('beschreibung').value = '';
+      selectedScope = 'CURRENT';
+      selectedCustomMonths = new Set([selectedSheetName]);
+      buildScopeDropdown();
+      document.getElementById('customMonthsBox').style.display = 'none';
+
+      document.getElementById('submitBtn').textContent = 'Speichern';
+      document.getElementById('deleteBtn').style.display = 'none';
+    }
+
+    function handleDataLoaded(data) {
+      monthsData = data.months || [];
+      if (!monthsData.some(m => m.name === selectedSheetName) && monthsData.length > 0) {
+        selectedSheetName = monthsData[0].name;
+      }
+      const monthObj = monthsData.find(m => m.name === selectedSheetName);
+      const savedKonsum = monthObj && typeof monthObj.konsum === 'number' ? monthObj.konsum : 1000;
+      document.getElementById('konsumBudget').value = String(savedKonsum).replace('.', ',');
+
+      buildMonthDropdown();
+      buildScopeDropdown();
+      renderDashboard();
+    }
+
+    function renderDashboard() {
+      const monthObj = monthsData.find(m => m.name === selectedSheetName);
+      const allItemsForMonth = monthObj ? monthObj.transactions : [];
+
+      let totalIn = 0;
+      let totalOut = 0;
+      allItemsForMonth.forEach(item => {
+        if (item.betrag >= 0) totalIn += item.betrag;
+        else totalOut += Math.abs(item.betrag);
+      });
+
+      const rawKonsum = document.getElementById('konsumBudget').value.replace(',', '.');
+      const konsum = parseFloat(rawKonsum) || 0;
+
+      const withoutKonsum = totalIn - totalOut;
+      const freeSurplus = withoutKonsum - konsum;
+      const totalExpenseWithKonsum = totalOut + konsum;
+
+      const surplusEl = document.getElementById('freeSurplus');
+      surplusEl.textContent = fmt.format(freeSurplus);
+      surplusEl.className = 'kpi-value ' + (freeSurplus >= 0 ? 'pos' : 'neg');
+
+      document.getElementById('withoutKonsumText').textContent = `Ohne Konsum: ${fmt.format(withoutKonsum)}`;
+      document.getElementById('totalIncome').textContent = fmt.format(totalIn);
+      document.getElementById('totalExpense').textContent = fmt.format(totalExpenseWithKonsum);
+
+      const q = document.getElementById('searchInput').value.toLowerCase().trim();
+      const qNum = q.replace(',', '.');
+
+      currentDisplayedItems = allItemsForMonth.filter(tx => {
+        if (activeFilter === 'EXPENSE' && tx.betrag >= 0) return false;
+        if (activeFilter === 'INCOME' && tx.betrag < 0) return false;
+
+        if (q) {
+          const descMatch = tx.beschreibung.toLowerCase().includes(q);
+          const absVal = Math.abs(tx.betrag);
+          const numStrDot = absVal.toFixed(2);
+          const numStrComma = numStrDot.replace('.', ',');
+          const rawNumStr = String(absVal);
+          const formattedStr = fmt.format(tx.betrag).toLowerCase();
+
+          const amountMatch =
+            numStrDot.includes(qNum) ||
+            numStrComma.includes(q) ||
+            rawNumStr.includes(qNum) ||
+            formattedStr.includes(q);
+
+          if (!descMatch && !amountMatch) return false;
+        }
+        return true;
+      });
+
+      const count = currentDisplayedItems.length;
+      document.getElementById('listFooterCount').textContent = `${count} Posten`;
+
+      const emptyEl = document.getElementById('emptyState');
+      const tableEl = document.getElementById('desktopTable');
+      const desktopBody = document.getElementById('desktopBody');
+      const mobileBody = document.getElementById('mobileBody');
+
+      desktopBody.innerHTML = '';
+      mobileBody.innerHTML = '';
+
+      if (currentDisplayedItems.length === 0) {
+        tableEl.style.display = 'none';
+        emptyEl.style.display = 'block';
+        emptyEl.textContent = 'Keine Einträge in dieser Ansicht.';
+        return;
+      }
+
+      emptyEl.style.display = 'none';
+      tableEl.style.display = '';
+
+      currentDisplayedItems.forEach((tx, idx) => {
+        const isPos = tx.betrag >= 0;
+        const cls = isPos ? 'pos' : 'neg';
+        const barCls = activeFilter === 'ALL' ? (isPos ? 'type-bar-pos' : 'type-bar-neg') : '';
+
+        const tr = document.createElement('tr');
+        if (barCls) tr.className = barCls;
+        tr.onclick = () => openEditItem(idx);
+        tr.innerHTML = `
+          <td><strong>${tx.beschreibung}</strong></td>
+          <td class="right ${cls}"><strong>${fmt.format(tx.betrag)}</strong></td>
+          <td class="right edit-hint">✎</td>
+        `;
+        desktopBody.appendChild(tr);
+
+        const item = document.createElement('div');
+        item.className = `tx-item ${barCls}`.trim();
+        item.onclick = () => openEditItem(idx);
+        item.innerHTML = `
+          <div class="tx-left">
+            <div class="tx-title">${tx.beschreibung}</div>
+          </div>
+          <div class="tx-right">
+            <span class="tx-amount ${cls}">${fmt.format(tx.betrag)}</span>
+            <span class="edit-hint">›</span>
+          </div>
+        `;
+        mobileBody.appendChild(item);
+      });
+    }
+
+    function loadData() {
+      setSyncState(1);
+      google.script.run
+        .withSuccessHandler(function(data) {
+          setSyncState(-1);
+          handleDataLoaded(data);
+        })
+        .withFailureHandler(function() {
+          setSyncState(-1);
+          showToast('Fehler beim Laden');
+        })
+        .getFinanceData();
+    }
+
+    document.getElementById('txForm').addEventListener('submit', function(e) {
+      e.preventDefault();
+      const rawAmount = document.getElementById('betrag').value.replace(',', '.');
+      const parsedAmount = parseFloat(rawAmount);
+
+      if (!rawAmount || isNaN(parsedAmount) || parsedAmount <= 0) {
+        showAmountError('Bitte einen gültigen Euro-Betrag größer als 0,00 € eingeben.');
+        return;
+      }
+
+      const typVal = document.getElementById('typ').value;
+      const signedBetrag = typVal === 'Ausgabe' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
+      const beschreibungVal = document.getElementById('beschreibung').value.trim() || (typVal === 'Einnahme' ? 'Einnahme' : 'Ausgabe');
+      const targetMonths = getTargetMonthsFromScope();
+
+      const backupSnapshot = JSON.parse(JSON.stringify(monthsData));
+
+      if (editingItem) {
+        const editCopy = { ...editingItem };
+        const payload = {
+          currentSheet: editCopy.sheetName,
+          rowNumber: editCopy.rowNumber,
+          originalBeschreibung: editCopy.beschreibung,
+          typ: typVal,
+          beschreibung: beschreibungVal,
+          betrag: rawAmount,
+          targetMonths: targetMonths
+        };
+
+        monthsData.forEach(m => {
+          if (!targetMonths.includes(m.name)) return;
+          if (m.name === editCopy.sheetName) {
+            const tx = m.transactions.find(t => t.rowNumber === editCopy.rowNumber);
+            if (tx) {
+              tx.typ = typVal;
+              tx.beschreibung = beschreibungVal;
+              tx.betrag = signedBetrag;
+            }
+          } else {
+            const existing = m.transactions.find(
+              t => t.beschreibung.trim().toLowerCase() === editCopy.beschreibung.trim().toLowerCase()
+            );
+            if (existing) {
+              existing.typ = typVal;
+              existing.beschreibung = beschreibungVal;
+              existing.betrag = signedBetrag;
+            } else {
+              m.transactions.push({
+                rowNumber: m.transactions.length + 2,
+                sheetName: m.name,
+                typ: typVal,
+                beschreibung: beschreibungVal,
+                betrag: signedBetrag
+              });
+            }
+          }
+        });
+
+        resetFormToNew();
+        closeAllModals();
+        renderDashboard();
+        showToast(targetMonths.length > 1 ? `Für ${targetMonths.length} Monate aktualisiert` : 'Änderung gespeichert');
+
+        setSyncState(1);
+        google.script.run
+          .withSuccessHandler(function() { setSyncState(-1); })
+          .withFailureHandler(function() {
+            setSyncState(-1);
+            monthsData = backupSnapshot;
+            renderDashboard();
+            showToast('Sync-Fehler – Änderung zurückgesetzt');
+          })
+          .updateEntry(payload);
+
+      } else {
+        const payload = {
+          typ: typVal,
+          beschreibung: beschreibungVal,
+          betrag: rawAmount,
+          targetMonths: targetMonths
+        };
+
+        const tempItemsByMonth = {};
+        targetMonths.forEach(mName => {
+          const m = monthsData.find(x => x.name === mName);
+          if (!m) return;
+          const tempItem = {
+            rowNumber: m.transactions.length + 2,
+            sheetName: mName,
+            typ: typVal,
+            beschreibung: beschreibungVal,
+            betrag: signedBetrag
+          };
+          m.transactions.push(tempItem);
+          tempItemsByMonth[mName] = tempItem;
+        });
+
+        resetFormToNew();
+        closeAllModals();
+        renderDashboard();
+        showToast(targetMonths.length > 1 ? `In ${targetMonths.length} Monaten gespeichert` : 'Gespeichert');
+
+        setSyncState(1);
+        google.script.run
+          .withSuccessHandler(function(res) {
+            setSyncState(-1);
+            if (res && res.createdRows) {
+              Object.keys(res.createdRows).forEach(mName => {
+                if (tempItemsByMonth[mName]) {
+                  tempItemsByMonth[mName].rowNumber = res.createdRows[mName];
+                }
+              });
+            }
+          })
+          .withFailureHandler(function() {
+            setSyncState(-1);
+            monthsData = backupSnapshot;
+            renderDashboard();
+            showToast('Sync-Fehler – Eintrag zurückgesetzt');
+          })
+          .saveNewEntry(payload);
+      }
+    });
+
+    function openConfirmDeleteModal() {
+      if (!editingItem) return;
+      pendingBulkDelete = null;
+      const targetMonths = getTargetMonthsFromScope();
+      document.getElementById('confirmDeleteText').textContent = targetMonths.length > 1
+        ? `Möchtest du "${editingItem.beschreibung}" aus ${targetMonths.length} ausgewählten Monaten löschen?`
+        : `Möchtest du "${editingItem.beschreibung}" wirklich aus "${selectedSheetName}" löschen?`;
+
+      document.getElementById('confirmDeleteModal').classList.add('open');
+      document.getElementById('backdrop').classList.add('open');
+      updateBodyModalLock();
+    }
+
+    function closeConfirmDeleteModal() {
+      document.getElementById('confirmDeleteModal').classList.remove('open');
+      if (!document.getElementById('formSheet').classList.contains('open')) {
+        document.getElementById('backdrop').classList.remove('open');
+      }
+      updateBodyModalLock();
+    }
+
+    function executeDelete() {
+      if (pendingBulkDelete) {
+        const execBtn = document.getElementById('confirmDeleteExecBtn');
+        execBtn.disabled = true;
+        execBtn.textContent = 'Lösche...';
+
+        const { mode, value } = pendingBulkDelete;
+        google.script.run
+          .withSuccessHandler(function(data) {
+            execBtn.disabled = false;
+            execBtn.textContent = 'Endgültig löschen';
+            pendingBulkDelete = null;
+            selectedSheetName = '';
+            handleDataLoaded(data);
+            closeAllModals();
+            showToast(mode === 'MONTH' ? `Monat "${value}" gelöscht` : `Jahr ${value} gelöscht`);
+          })
+          .deleteMonthOrYear(mode, value);
+        return;
+      }
+
+      if (!editingItem) return;
+      const deleteCopy = { ...editingItem };
+      const targetMonths = getTargetMonthsFromScope();
+      const backupSnapshot = JSON.parse(JSON.stringify(monthsData));
+
+      monthsData.forEach(m => {
+        if (!targetMonths.includes(m.name)) return;
+        if (m.name === deleteCopy.sheetName) {
+          m.transactions = m.transactions.filter(t => t.rowNumber !== deleteCopy.rowNumber);
+        } else {
+          const idx = m.transactions.findIndex(
+            t => t.beschreibung.trim().toLowerCase() === deleteCopy.beschreibung.trim().toLowerCase()
+          );
+          if (idx !== -1) m.transactions.splice(idx, 1);
+        }
+        m.transactions.forEach((t, i) => { t.rowNumber = i + 2; });
+      });
+
+      resetFormToNew();
+      closeAllModals();
+      renderDashboard();
+      showToast('Eintrag gelöscht');
+
+      setSyncState(1);
+      google.script.run
+        .withSuccessHandler(function() { setSyncState(-1); })
+        .withFailureHandler(function() {
+          setSyncState(-1);
+          monthsData = backupSnapshot;
+          renderDashboard();
+          showToast('Sync-Fehler beim Löschen');
+        })
+        .deleteEntry({
+          currentSheet: deleteCopy.sheetName,
+          rowNumber: deleteCopy.rowNumber,
+          beschreibung: deleteCopy.beschreibung,
+          targetMonths: targetMonths
+        });
+    }
+
+    loadData();
+  </script>
+</body>
+</html>
