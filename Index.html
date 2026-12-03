@@ -915,6 +915,21 @@
   </button>
 
   <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbzuHSBM9CszFRqSD7pEA5vVnrDwwqsJ3p9KLlMozcEb9VViebaRmwCR1GyxxgD3GK5x/exec';
+
+    async function apiCall(action, payload = {}) {
+      const response = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action, ...payload }),
+        redirect: 'follow'
+      });
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+      return await response.json();
+    }
+
     const fmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
     let selectedCustomMonths = new Set();
     let selectedCopyTargets = new Set();
@@ -956,8 +971,6 @@
       }
 
       isAnimatingSwipe = true;
-      // Späterer Monat (targetIdx > currentIdx) -> alter Monat gleitet nach links (-1), neuer kommt von rechts
-      // Früherer Monat (targetIdx < currentIdx) -> alter Monat gleitet nach rechts (+1), neuer kommt von links
       const exitDir = targetIdx > currentIdx ? -1 : 1;
 
       swipeStage.style.transition = 'transform 0.16s ease-in, opacity 0.16s ease-in, filter 0.16s ease-in';
@@ -1148,10 +1161,9 @@
       const val = Math.max(0, parseFloat(raw) || 0);
 
       setSyncState(1);
-      google.script.run
-        .withSuccessHandler(() => setSyncState(-1))
-        .withFailureHandler(() => setSyncState(-1))
-        .saveMonthKonsum(selectedSheetName, val);
+      apiCall('saveMonthKonsum', { sheetName: selectedSheetName, konsumValue: val })
+        .then(() => setSyncState(-1))
+        .catch(() => setSyncState(-1));
     }
 
     function sanitizeAmountInput(el) {
@@ -1246,8 +1258,8 @@
       btn.disabled = true;
       btn.textContent = 'Erstelle 12 Monate...';
 
-      google.script.run
-        .withSuccessHandler(function(data) {
+      apiCall('createNewYearWithReference', { yearStr: yearVal, referenceMonthName: selectedRefMonth })
+        .then(function(data) {
           btn.disabled = false;
           btn.textContent = 'Alle 12 Monate erstellen';
           selectedSheetName = `Januar ${yearVal}`;
@@ -1255,7 +1267,11 @@
           closeAllModals();
           showToast(`Jahr ${yearVal} erstellt`);
         })
-        .createNewYearWithReference(yearVal, selectedRefMonth);
+        .catch(function() {
+          btn.disabled = false;
+          btn.textContent = 'Alle 12 Monate erstellen';
+          showToast('Fehler beim Erstellen');
+        });
     }
 
     function openManageModal() {
@@ -1312,15 +1328,19 @@
       btn.disabled = true;
       btn.textContent = 'Übernehme Werte...';
 
-      google.script.run
-        .withSuccessHandler(function(data) {
+      apiCall('copyMonthDataToTargets', { sourceMonthName: selectedCopySource, targetMonthNames: targets })
+        .then(function(data) {
           btn.disabled = false;
           btn.textContent = 'Werte in gewählte Monate übernehmen';
           handleDataLoaded(data);
           closeAllModals();
           showToast(`Werte auf ${targets.length} Monat(e) übertragen`);
         })
-        .copyMonthDataToTargets(selectedCopySource, targets);
+        .catch(function() {
+          btn.disabled = false;
+          btn.textContent = 'Werte in gewählte Monate übernehmen';
+          showToast('Fehler beim Kopieren');
+        });
     }
 
     function askDeleteMonthOrYear(mode) {
@@ -1593,16 +1613,15 @@
 
     function loadData() {
       setSyncState(1);
-      google.script.run
-        .withSuccessHandler(function(data) {
+      apiCall('getFinanceData', {})
+        .then(function(data) {
           setSyncState(-1);
           handleDataLoaded(data);
         })
-        .withFailureHandler(function() {
+        .catch(function() {
           setSyncState(-1);
           showToast('Fehler beim Laden');
-        })
-        .getFinanceData();
+        });
     }
 
     document.getElementById('txForm').addEventListener('submit', function(e) {
@@ -1669,15 +1688,14 @@
         showToast(targetMonths.length > 1 ? `Für ${targetMonths.length} Monate aktualisiert` : 'Änderung gespeichert');
 
         setSyncState(1);
-        google.script.run
-          .withSuccessHandler(function() { setSyncState(-1); })
-          .withFailureHandler(function() {
+        apiCall('updateEntry', payload)
+          .then(function() { setSyncState(-1); })
+          .catch(function() {
             setSyncState(-1);
             monthsData = backupSnapshot;
             renderDashboard();
             showToast('Sync-Fehler – Änderung zurückgesetzt');
-          })
-          .updateEntry(payload);
+          });
 
       } else {
         const payload = {
@@ -1708,8 +1726,8 @@
         showToast(targetMonths.length > 1 ? `In ${targetMonths.length} Monaten gespeichert` : 'Gespeichert');
 
         setSyncState(1);
-        google.script.run
-          .withSuccessHandler(function(res) {
+        apiCall('saveNewEntry', payload)
+          .then(function(res) {
             setSyncState(-1);
             if (res && res.createdRows) {
               Object.keys(res.createdRows).forEach(mName => {
@@ -1719,13 +1737,12 @@
               });
             }
           })
-          .withFailureHandler(function() {
+          .catch(function() {
             setSyncState(-1);
             monthsData = backupSnapshot;
             renderDashboard();
             showToast('Sync-Fehler – Eintrag zurückgesetzt');
-          })
-          .saveNewEntry(payload);
+          });
       }
     });
 
@@ -1757,8 +1774,8 @@
         execBtn.textContent = 'Lösche...';
 
         const { mode, value } = pendingBulkDelete;
-        google.script.run
-          .withSuccessHandler(function(data) {
+        apiCall('deleteMonthOrYear', { mode, value })
+          .then(function(data) {
             execBtn.disabled = false;
             execBtn.textContent = 'Endgültig löschen';
             pendingBulkDelete = null;
@@ -1767,7 +1784,11 @@
             closeAllModals();
             showToast(mode === 'MONTH' ? `Monat "${value}" gelöscht` : `Jahr ${value} gelöscht`);
           })
-          .deleteMonthOrYear(mode, value);
+          .catch(function() {
+            execBtn.disabled = false;
+            execBtn.textContent = 'Endgültig löschen';
+            showToast('Fehler beim Löschen');
+          });
         return;
       }
 
@@ -1795,19 +1816,18 @@
       showToast('Eintrag gelöscht');
 
       setSyncState(1);
-      google.script.run
-        .withSuccessHandler(function() { setSyncState(-1); })
-        .withFailureHandler(function() {
+      apiCall('deleteEntry', {
+        currentSheet: deleteCopy.sheetName,
+        rowNumber: deleteCopy.rowNumber,
+        beschreibung: deleteCopy.beschreibung,
+        targetMonths: targetMonths
+      })
+        .then(function() { setSyncState(-1); })
+        .catch(function() {
           setSyncState(-1);
           monthsData = backupSnapshot;
           renderDashboard();
           showToast('Sync-Fehler beim Löschen');
-        })
-        .deleteEntry({
-          currentSheet: deleteCopy.sheetName,
-          rowNumber: deleteCopy.rowNumber,
-          beschreibung: deleteCopy.beschreibung,
-          targetMonths: targetMonths
         });
     }
 
