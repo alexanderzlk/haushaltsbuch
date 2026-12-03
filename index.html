@@ -31,14 +31,18 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     }
 
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+      overscroll-behavior-x: none;
+    }
+
     body {
       background: var(--bg);
       color: var(--text);
       margin: 0;
       padding: 16px 16px calc(96px + env(safe-area-inset-bottom));
       line-height: 1.45;
-      overflow-x: hidden;
-      overscroll-behavior-x: none;
     }
 
     body.modal-open {
@@ -951,6 +955,16 @@
       document.getElementById('syncDot').classList.toggle('active', pendingSyncRequests > 0);
     }
 
+    function resetSwipeVisual() {
+      swipeStage.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease';
+      swipeStage.style.transform = 'translate3d(0, 0, 0)';
+      swipeStage.style.opacity = '1';
+      swipeStage.style.filter = 'blur(0px)';
+      if (window.scrollX !== 0) {
+        window.scrollTo(0, window.scrollY);
+      }
+    }
+
     // Zentrale Slide- & Blur-Animation für Monatswechsel (für Wischen UND Dropdown)
     let touchStartX = 0;
     let touchStartY = 0;
@@ -961,13 +975,17 @@
     const SWIPE_THRESHOLD = 70;
 
     function animateMonthChange(targetMonthName) {
-      if (!targetMonthName || targetMonthName === selectedSheetName) return;
+      if (!targetMonthName || targetMonthName === selectedSheetName) {
+        resetSwipeVisual();
+        return;
+      }
 
       const currentIdx = monthsData.findIndex(m => m.name === selectedSheetName);
       const targetIdx = monthsData.findIndex(m => m.name === targetMonthName);
 
       if (isAnimatingSwipe || currentIdx === -1 || targetIdx === -1) {
         selectMonthByName(targetMonthName);
+        resetSwipeVisual();
         return;
       }
 
@@ -996,13 +1014,14 @@
         setTimeout(() => {
           swipeStage.style.transition = '';
           isAnimatingSwipe = false;
+          if (window.scrollX !== 0) window.scrollTo(0, window.scrollY);
         }, 250);
       }, 160);
     }
 
     document.addEventListener('touchstart', function(e) {
       if (isAnimatingSwipe || document.body.classList.contains('modal-open')) return;
-      if (e.target.closest('.custom-dd.open')) return;
+      if (e.target.closest('.custom-dd.open, input, textarea, select')) return;
       if (e.touches.length === 1) {
         touchStartX = e.touches[0].clientX;
         touchStartY = e.touches[0].clientY;
@@ -1040,16 +1059,20 @@
       swipeStage.style.filter = hasTarget ? `blur(${(progress * 5).toFixed(1)}px)` : 'blur(0px)';
     }, { passive: true });
 
-    document.addEventListener('touchend', function(e) {
+    function finishTouchGesture(e) {
       if (!touchStartX || isAnimatingSwipe) return;
 
-      const dx = e.changedTouches[0].clientX - touchStartX;
+      const changedTouch = e.changedTouches && e.changedTouches[0];
+      const dx = changedTouch ? changedTouch.clientX - touchStartX : 0;
       const wasHorizontal = swipeAxis === 'horizontal';
       touchStartX = 0;
       touchStartY = 0;
       swipeAxis = null;
 
-      if (!wasHorizontal) return;
+      if (!wasHorizontal) {
+        resetSwipeVisual();
+        return;
+      }
 
       const currentIdx = monthsData.findIndex(m => m.name === selectedSheetName);
       const targetIdx = dx > 0 ? currentIdx - 1 : currentIdx + 1;
@@ -1058,12 +1081,12 @@
       if (canSwitch) {
         animateMonthChange(monthsData[targetIdx].name);
       } else {
-        swipeStage.style.transition = 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease, filter 0.2s ease';
-        swipeStage.style.transform = 'translate3d(0, 0, 0)';
-        swipeStage.style.opacity = '1';
-        swipeStage.style.filter = 'blur(0px)';
+        resetSwipeVisual();
       }
-    }, { passive: true });
+    }
+
+    document.addEventListener('touchend', finishTouchGesture, { passive: true });
+    document.addEventListener('touchcancel', finishTouchGesture, { passive: true });
 
     document.addEventListener('click', function(e) {
       if (!e.target.closest('.custom-dd')) {
