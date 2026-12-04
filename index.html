@@ -643,7 +643,7 @@
     .desktop-table tbody tr.type-bar-pos td:first-child { box-shadow: inset 3px 0 0 var(--green); }
     .desktop-table tbody tr.type-bar-neg td:first-child { box-shadow: inset 3px 0 0 var(--red); }
 
-    /* Graue Hinterlegung für Variable Ausgaben (Urlaub, Sparen, Bafög) */
+    /* Graue Hinterlegung für Variable Ausgaben */
     .desktop-table tbody tr.is-variable { background: var(--var-bg); }
     .desktop-table tbody tr.is-variable:hover { background: #e2e8f0; }
 
@@ -758,7 +758,7 @@
 
       <div id="expenseCategoryWrap" class="segmented" style="margin-top: -6px;">
         <button type="button" class="seg-btn active" data-cat="FIX" onclick="setExpenseCategory('FIX')">Fixkosten</button>
-        <button type="button" class="seg-btn" data-cat="VAR" onclick="setExpenseCategory('VAR')">Variabel (Urlaub / Sparen / Bafög)</button>
+        <button type="button" class="seg-btn" data-cat="VAR" onclick="setExpenseCategory('VAR')">Variabel</button>
       </div>
       <input type="hidden" id="expenseCategory" value="FIX">
 
@@ -772,7 +772,7 @@
 
       <div class="field">
         <label for="beschreibung">Beschreibung (optional)</label>
-        <input type="text" id="beschreibung" placeholder="z. B. Kaltmiete & Nebenkosten" oninput="autoDetectCategoryFromTitle(this.value)">
+        <input type="text" id="beschreibung" placeholder="z. B. Kaltmiete & Nebenkosten">
       </div>
 
       <div class="field">
@@ -975,17 +975,9 @@
     let pendingSyncRequests = 0;
     let konsumSaveTimer = null;
 
-    // Prüft ob ein Eintrag zu den variablen Ausgaben gehört (Urlaub, Sparen, Bafög oder explizit Variabel)
     function isVariableExpense(tx) {
       if (!tx || tx.betrag > 0.005) return false;
-      const desc = (tx.beschreibung || '').toLowerCase();
-      return (
-        desc.includes('urlaub') ||
-        desc.includes('sparen') ||
-        desc.includes('bafög') ||
-        desc.includes('bafoeg') ||
-        desc.includes('(variabel)')
-      );
+      return (tx.beschreibung || '').toLowerCase().includes('(variabel)');
     }
 
     function formatTitleDisplay(rawTitle) {
@@ -1212,7 +1204,6 @@
       document.getElementById('entriesCard').classList.toggle('collapsed');
     }
 
-    // Konsum-Feld: beim Fokussieren Tausenderpunkte entfernen, beim Verlassen als 1.000,00 formatieren
     function onKonsumFocus(el) {
       const val = parseGermanNumber(el.value);
       el.value = val === 0 ? '' : String(val).replace('.', ',');
@@ -1458,13 +1449,6 @@
       });
     }
 
-    function autoDetectCategoryFromTitle(title) {
-      const low = (title || '').toLowerCase();
-      if (low.includes('urlaub') || low.includes('sparen') || low.includes('bafög') || low.includes('bafoeg')) {
-        setExpenseCategory('VAR');
-      }
-    }
-
     function toggleKpiFilter(targetFilter) {
       if (activeFilter === targetFilter) {
         setFilter('ALL');
@@ -1610,9 +1594,9 @@
     }
 
     function getSortGroup(tx) {
-      if (tx.betrag > 0.005) return 0; // 1. Einnahmen
-      if (isVariableExpense(tx)) return 2; // 3. Variable Ausgaben (Bafög, Urlaub, Sparen)
-      return 1; // 2. Fix-Ausgaben
+      if (tx.betrag > 0.005) return 0;
+      if (isVariableExpense(tx)) return 2;
+      return 1;
     }
 
     function renderDashboard() {
@@ -1649,7 +1633,6 @@
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const qNum = q.replace(',', '.');
 
-      // Filtern & sortieren: Einnahmen -> Fixkosten -> Variable Ausgaben
       currentDisplayedItems = allItemsForMonth
         .filter(tx => {
           const isZero = Math.abs(tx.betrag) < 0.005;
@@ -1779,11 +1762,6 @@
     function buildFinalTitle(rawInput, typVal, catVal) {
       const cleanBase = formatTitleDisplay(rawInput) || (typVal === 'Einnahme' ? 'Einnahme' : 'Ausgabe');
       if (typVal !== 'Ausgabe' || catVal !== 'VAR') return cleanBase;
-
-      const low = cleanBase.toLowerCase();
-      if (low.includes('urlaub') || low.includes('sparen') || low.includes('bafög') || low.includes('bafoeg')) {
-        return cleanBase;
-      }
       return `${cleanBase} (Variabel)`;
     }
 
