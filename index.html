@@ -765,7 +765,7 @@
       <div class="field">
         <label for="betrag">Betrag (€)</label>
         <input type="text" inputmode="decimal" id="betrag" placeholder="0,00" autocomplete="off" oninput="sanitizeAmountInput(this)">
-        <div class="error-hint-text" id="betragErrorText">Bitte einen gültigen Betrag größer als 0,00 € eingeben.</div>
+        <div class="error-hint-text" id="betragErrorText">Bitte einen gültigen Betrag (0,00 € oder größer) eingeben.</div>
       </div>
 
       <hr class="form-divider">
@@ -1767,17 +1767,17 @@
 
     document.getElementById('txForm').addEventListener('submit', function(e) {
       e.preventDefault();
-      const rawAmount = document.getElementById('betrag').value.replace(',', '.');
-      const parsedAmount = parseFloat(rawAmount);
+      const rawAmount = document.getElementById('betrag').value.replace(',', '.').trim();
+      const parsedAmount = rawAmount === '' ? 0 : parseFloat(rawAmount);
 
-      if (!rawAmount || isNaN(parsedAmount) || parsedAmount <= 0) {
-        showAmountError('Bitte einen gültigen Euro-Betrag größer als 0,00 € eingeben.');
+      if (isNaN(parsedAmount) || parsedAmount < 0) {
+        showAmountError('Bitte einen gültigen Betrag (0,00 € oder größer) eingeben.');
         return;
       }
 
       const typVal = document.getElementById('typ').value;
       const catVal = document.getElementById('expenseCategory').value;
-      const signedBetrag = typVal === 'Ausgabe' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
+      const signedBetrag = parsedAmount === 0 ? 0 : (typVal === 'Ausgabe' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount));
       const beschreibungVal = buildFinalTitle(document.getElementById('beschreibung').value, typVal, catVal);
       const targetMonths = getTargetMonthsFromScope();
 
@@ -1791,7 +1791,7 @@
           originalBeschreibung: editCopy.beschreibung,
           typ: typVal,
           beschreibung: beschreibungVal,
-          betrag: rawAmount,
+          betrag: String(parsedAmount),
           targetMonths: targetMonths
         };
 
@@ -1843,7 +1843,7 @@
         const payload = {
           typ: typVal,
           beschreibung: beschreibungVal,
-          betrag: rawAmount,
+          betrag: String(parsedAmount),
           targetMonths: targetMonths
         };
 
