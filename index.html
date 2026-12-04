@@ -12,6 +12,7 @@
       --bg: #f1f5f9;
       --surface: #ffffff;
       --surface-subtle: #f8fafc;
+      --var-bg: #eef2f6;
       --text: #0f172a;
       --text-muted: #64748b;
       --primary: #2563eb;
@@ -219,7 +220,7 @@
       .desktop-only-btn { display: none; }
     }
 
-    /* KPI-Karten */
+    /* KPI-Karten: Einnahmen & Ausgaben oben, Überschuss darunter */
     .kpi-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -283,12 +284,6 @@
     }
     .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
-    .without-konsum-line {
-      font-size: 13px;
-      color: #94a3b8;
-      margin-top: 4px;
-      font-variant-numeric: tabular-nums;
-    }
     .hero-konsum-row {
       color: #cbd5e1;
       display: flex;
@@ -309,7 +304,7 @@
       padding: 4px 12px;
     }
     .konsum-input-wrap input {
-      width: 78px;
+      width: 96px;
       background: transparent;
       border: none;
       color: #ffffff;
@@ -317,11 +312,12 @@
       font-size: 16px;
       text-align: right;
       outline: none;
+      font-variant-numeric: tabular-nums;
     }
     .konsum-input-wrap span {
       font-size: 15px;
       font-weight: 600;
-      margin-left: 4px;
+      margin-left: 5px;
     }
 
     .pos { color: var(--green); }
@@ -333,7 +329,7 @@
     @media (min-width: 760px) {
       body { padding: 32px 24px; }
       header h1 { font-size: 26px; }
-      .kpi-grid { grid-template-columns: 1.45fr 1fr 1fr; gap: 16px; }
+      .kpi-grid { grid-template-columns: 1fr 1fr 1.45fr; gap: 16px; }
       .kpi-card.hero-card { grid-column: auto; }
     }
 
@@ -647,6 +643,10 @@
     .desktop-table tbody tr.type-bar-pos td:first-child { box-shadow: inset 3px 0 0 var(--green); }
     .desktop-table tbody tr.type-bar-neg td:first-child { box-shadow: inset 3px 0 0 var(--red); }
 
+    /* Graue Hinterlegung für Variable Ausgaben (Urlaub, Sparen, Bafög) */
+    .desktop-table tbody tr.is-variable { background: var(--var-bg); }
+    .desktop-table tbody tr.is-variable:hover { background: #e2e8f0; }
+
     .right { text-align: right; }
     .edit-hint { color: var(--text-muted); font-size: 13px; }
 
@@ -665,9 +665,21 @@
     .tx-item:active { background: var(--surface-subtle); }
     .tx-item.type-bar-pos { box-shadow: inset 3px 0 0 var(--green); }
     .tx-item.type-bar-neg { box-shadow: inset 3px 0 0 var(--red); }
+    .tx-item.is-variable { background: var(--var-bg); }
 
-    .tx-left { min-width: 0; flex: 1; }
+    .tx-left { min-width: 0; flex: 1; display: flex; align-items: center; gap: 8px; }
     .tx-title { font-weight: 600; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .var-pill {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+      background: rgba(15, 23, 42, 0.06);
+      padding: 2px 6px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
     .tx-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
     .tx-amount { font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
 
@@ -744,6 +756,12 @@
       </div>
       <input type="hidden" id="typ" value="Ausgabe">
 
+      <div id="expenseCategoryWrap" class="segmented" style="margin-top: -6px;">
+        <button type="button" class="seg-btn active" data-cat="FIX" onclick="setExpenseCategory('FIX')">Fixkosten</button>
+        <button type="button" class="seg-btn" data-cat="VAR" onclick="setExpenseCategory('VAR')">Variabel (Urlaub / Sparen / Bafög)</button>
+      </div>
+      <input type="hidden" id="expenseCategory" value="FIX">
+
       <div class="field">
         <label for="betrag">Betrag (€)</label>
         <input type="text" inputmode="decimal" id="betrag" placeholder="0,00" autocomplete="off" oninput="sanitizeAmountInput(this)">
@@ -754,7 +772,7 @@
 
       <div class="field">
         <label for="beschreibung">Beschreibung (optional)</label>
-        <input type="text" id="beschreibung" placeholder="z. B. Kaltmiete & Nebenkosten">
+        <input type="text" id="beschreibung" placeholder="z. B. Kaltmiete & Nebenkosten" oninput="autoDetectCategoryFromTitle(this.value)">
       </div>
 
       <div class="field">
@@ -849,21 +867,8 @@
     </header>
 
     <div id="swipeStage" class="swipe-stage">
-      <!-- KPI Übersicht -->
+      <!-- KPI Übersicht: Einnahmen & Ausgaben oben, Freier Überschuss darunter -->
       <section class="kpi-grid">
-        <div class="kpi-card hero-card">
-          <div class="kpi-label">Freier Überschuss</div>
-          <div class="kpi-value" id="freeSurplus">0,00 €</div>
-          <div class="without-konsum-line" id="withoutKonsumText">Ohne Konsum: 0,00 €</div>
-          <div class="hero-konsum-row">
-            <span>Konsum:</span>
-            <span class="konsum-input-wrap">
-              <input type="text" inputmode="decimal" id="konsumBudget" value="1000" oninput="onKonsumInput(this)" onblur="persistKonsumForCurrentMonth()">
-              <span>€</span>
-            </span>
-          </div>
-        </div>
-
         <div class="kpi-card" id="incomeKpiCard" onclick="toggleKpiFilter('INCOME')">
           <div class="kpi-label">Einnahmen</div>
           <div class="kpi-value" id="totalIncome">0,00 €</div>
@@ -874,6 +879,18 @@
           <div class="kpi-label">Ausgaben</div>
           <div class="kpi-value" id="totalExpense">0,00 €</div>
           <div class="kpi-sub">Inkl. Konsum</div>
+        </div>
+
+        <div class="kpi-card hero-card">
+          <div class="kpi-label">Freier Überschuss</div>
+          <div class="kpi-value" id="freeSurplus">0,00 €</div>
+          <div class="hero-konsum-row">
+            <span>Konsum:</span>
+            <span class="konsum-input-wrap">
+              <input type="text" inputmode="decimal" id="konsumBudget" value="1.000,00" onfocus="onKonsumFocus(this)" oninput="onKonsumInput(this)" onblur="onKonsumBlur(this)">
+              <span>€</span>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -942,6 +959,8 @@
     }
 
     const fmt = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
+    const fmtNum = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
     let selectedCustomMonths = new Set();
     let selectedCopyTargets = new Set();
     let monthsData = [];
@@ -955,6 +974,31 @@
     let pendingBulkDelete = null;
     let pendingSyncRequests = 0;
     let konsumSaveTimer = null;
+
+    // Prüft ob ein Eintrag zu den variablen Ausgaben gehört (Urlaub, Sparen, Bafög oder explizit Variabel)
+    function isVariableExpense(tx) {
+      if (!tx || tx.betrag > 0.005) return false;
+      const desc = (tx.beschreibung || '').toLowerCase();
+      return (
+        desc.includes('urlaub') ||
+        desc.includes('sparen') ||
+        desc.includes('bafög') ||
+        desc.includes('bafoeg') ||
+        desc.includes('(variabel)')
+      );
+    }
+
+    function formatTitleDisplay(rawTitle) {
+      return (rawTitle || '').replace(/\s*\(variabel\)\s*$/i, '').trim();
+    }
+
+    function parseGermanNumber(str) {
+      if (typeof str === 'number') return str;
+      if (!str) return 0;
+      const cleaned = String(str).replace(/\./g, '').replace(',', '.').replace(/[^0-9.-]/g, '');
+      const val = parseFloat(cleaned);
+      return isNaN(val) ? 0 : val;
+    }
 
     function setSyncState(delta) {
       pendingSyncRequests = Math.max(0, pendingSyncRequests + delta);
@@ -1168,9 +1212,16 @@
       document.getElementById('entriesCard').classList.toggle('collapsed');
     }
 
+    // Konsum-Feld: beim Fokussieren Tausenderpunkte entfernen, beim Verlassen als 1.000,00 formatieren
+    function onKonsumFocus(el) {
+      const val = parseGermanNumber(el.value);
+      el.value = val === 0 ? '' : String(val).replace('.', ',');
+      setTimeout(() => el.select(), 10);
+    }
+
     function onKonsumInput(el) {
       el.value = el.value.replace(/[^0-9.,]/g, '');
-      const val = parseFloat(el.value.replace(',', '.')) || 0;
+      const val = parseGermanNumber(el.value);
       const monthObj = monthsData.find(m => m.name === selectedSheetName);
       if (monthObj) {
         monthObj.konsum = val;
@@ -1183,11 +1234,16 @@
       }, 800);
     }
 
+    function onKonsumBlur(el) {
+      const val = Math.max(0, parseGermanNumber(el.value));
+      el.value = fmtNum.format(val);
+      persistKonsumForCurrentMonth();
+    }
+
     function persistKonsumForCurrentMonth() {
       clearTimeout(konsumSaveTimer);
       if (!selectedSheetName) return;
-      const raw = document.getElementById('konsumBudget').value.replace(',', '.');
-      const val = Math.max(0, parseFloat(raw) || 0);
+      const val = Math.max(0, parseGermanNumber(document.getElementById('konsumBudget').value));
 
       setSyncState(1);
       apiCall('saveMonthKonsum', { sheetName: selectedSheetName, konsumValue: val })
@@ -1392,6 +1448,21 @@
       document.querySelectorAll('.seg-btn[data-type]').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.type === type);
       });
+      document.getElementById('expenseCategoryWrap').style.display = type === 'Ausgabe' ? 'grid' : 'none';
+    }
+
+    function setExpenseCategory(cat) {
+      document.getElementById('expenseCategory').value = cat;
+      document.querySelectorAll('.seg-btn[data-cat]').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.cat === cat);
+      });
+    }
+
+    function autoDetectCategoryFromTitle(title) {
+      const low = (title || '').toLowerCase();
+      if (low.includes('urlaub') || low.includes('sparen') || low.includes('bafög') || low.includes('bafoeg')) {
+        setExpenseCategory('VAR');
+      }
     }
 
     function toggleKpiFilter(targetFilter) {
@@ -1419,7 +1490,7 @@
       selectedCustomMonths = new Set([selectedSheetName]);
       const monthObj = monthsData.find(m => m.name === selectedSheetName);
       const savedKonsum = monthObj && typeof monthObj.konsum === 'number' ? monthObj.konsum : 1000;
-      document.getElementById('konsumBudget').value = String(savedKonsum).replace('.', ',');
+      document.getElementById('konsumBudget').value = fmtNum.format(savedKonsum);
 
       buildMonthDropdown();
       resetFormToNew();
@@ -1490,9 +1561,10 @@
       editingItem = item;
       clearAmountError();
       document.getElementById('formTitle').textContent = 'Eintrag bearbeiten';
-      setType(item.betrag >= 0 ? 'Einnahme' : 'Ausgabe');
+      setType(item.betrag > 0.005 ? 'Einnahme' : 'Ausgabe');
+      setExpenseCategory(isVariableExpense(item) ? 'VAR' : 'FIX');
       document.getElementById('betrag').value = Math.abs(item.betrag).toFixed(2).replace('.', ',');
-      document.getElementById('beschreibung').value = item.beschreibung;
+      document.getElementById('beschreibung').value = formatTitleDisplay(item.beschreibung);
       selectedScope = 'CURRENT';
       selectedCustomMonths = new Set([selectedSheetName]);
       buildScopeDropdown();
@@ -1511,6 +1583,7 @@
       clearAmountError();
       document.getElementById('formTitle').textContent = 'Neuer Eintrag';
       setType('Ausgabe');
+      setExpenseCategory('FIX');
       document.getElementById('betrag').value = '';
       document.getElementById('beschreibung').value = '';
       selectedScope = 'CURRENT';
@@ -1529,11 +1602,17 @@
       }
       const monthObj = monthsData.find(m => m.name === selectedSheetName);
       const savedKonsum = monthObj && typeof monthObj.konsum === 'number' ? monthObj.konsum : 1000;
-      document.getElementById('konsumBudget').value = String(savedKonsum).replace('.', ',');
+      document.getElementById('konsumBudget').value = fmtNum.format(savedKonsum);
 
       buildMonthDropdown();
       buildScopeDropdown();
       renderDashboard();
+    }
+
+    function getSortGroup(tx) {
+      if (tx.betrag > 0.005) return 0; // 1. Einnahmen
+      if (isVariableExpense(tx)) return 2; // 3. Variable Ausgaben (Bafög, Urlaub, Sparen)
+      return 1; // 2. Fix-Ausgaben
     }
 
     function renderDashboard() {
@@ -1547,11 +1626,8 @@
         else if (item.betrag < -0.005) totalOut += Math.abs(item.betrag);
       });
 
-      const rawKonsum = document.getElementById('konsumBudget').value.replace(',', '.');
-      const konsum = parseFloat(rawKonsum) || 0;
-
-      const withoutKonsum = totalIn - totalOut;
-      const freeSurplus = withoutKonsum - konsum;
+      const konsum = Math.max(0, parseGermanNumber(document.getElementById('konsumBudget').value));
+      const freeSurplus = totalIn - totalOut - konsum;
       const totalExpenseWithKonsum = totalOut + konsum;
 
       const surplusEl = document.getElementById('freeSurplus');
@@ -1570,34 +1646,41 @@
       expenseEl.textContent = fmt.format(totalExpenseWithKonsum);
       expenseEl.className = totalExpenseWithKonsum > 0.005 ? 'kpi-value neg' : 'kpi-value';
 
-      document.getElementById('withoutKonsumText').textContent = `Ohne Konsum: ${fmt.format(withoutKonsum)}`;
-
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const qNum = q.replace(',', '.');
 
-      currentDisplayedItems = allItemsForMonth.filter(tx => {
-        const isZero = Math.abs(tx.betrag) < 0.005;
-        if (activeFilter === 'EXPENSE' && !isZero && tx.betrag >= 0) return false;
-        if (activeFilter === 'INCOME' && !isZero && tx.betrag <= 0) return false;
+      // Filtern & sortieren: Einnahmen -> Fixkosten -> Variable Ausgaben
+      currentDisplayedItems = allItemsForMonth
+        .filter(tx => {
+          const isZero = Math.abs(tx.betrag) < 0.005;
+          if (activeFilter === 'EXPENSE' && !isZero && tx.betrag > 0.005) return false;
+          if (activeFilter === 'INCOME' && tx.betrag <= 0.005) return false;
 
-        if (q) {
-          const descMatch = tx.beschreibung.toLowerCase().includes(q);
-          const absVal = Math.abs(tx.betrag);
-          const numStrDot = absVal.toFixed(2);
-          const numStrComma = numStrDot.replace('.', ',');
-          const rawNumStr = String(absVal);
-          const formattedStr = fmt.format(tx.betrag).toLowerCase();
+          if (q) {
+            const descMatch = formatTitleDisplay(tx.beschreibung).toLowerCase().includes(q) ||
+              tx.beschreibung.toLowerCase().includes(q);
+            const absVal = Math.abs(tx.betrag);
+            const numStrDot = absVal.toFixed(2);
+            const numStrComma = numStrDot.replace('.', ',');
+            const rawNumStr = String(absVal);
+            const formattedStr = fmt.format(tx.betrag).toLowerCase();
 
-          const amountMatch =
-            numStrDot.includes(qNum) ||
-            numStrComma.includes(q) ||
-            rawNumStr.includes(qNum) ||
-            formattedStr.includes(q);
+            const amountMatch =
+              numStrDot.includes(qNum) ||
+              numStrComma.includes(q) ||
+              rawNumStr.includes(qNum) ||
+              formattedStr.includes(q);
 
-          if (!descMatch && !amountMatch) return false;
-        }
-        return true;
-      });
+            if (!descMatch && !amountMatch) return false;
+          }
+          return true;
+        })
+        .sort((a, b) => {
+          const ga = getSortGroup(a);
+          const gb = getSortGroup(b);
+          if (ga !== gb) return ga - gb;
+          return a.rowNumber - b.rowNumber;
+        });
 
       const count = currentDisplayedItems.length;
       document.getElementById('listFooterCount').textContent = `${count} Posten`;
@@ -1646,25 +1729,30 @@
       currentDisplayedItems.forEach((tx, idx) => {
         const isZero = Math.abs(tx.betrag) < 0.005;
         const isPos = tx.betrag > 0.005;
+        const isVar = isVariableExpense(tx);
         const cls = isZero ? 'neutral' : (isPos ? 'pos' : 'neg');
         const barCls = activeFilter === 'ALL' && !isZero ? (isPos ? 'type-bar-pos' : 'type-bar-neg') : '';
+        const varCls = isVar ? 'is-variable' : '';
+        const displayTitle = formatTitleDisplay(tx.beschreibung);
+        const varBadgeHtml = isVar ? '<span class="var-pill">Variabel</span>' : '';
 
         const tr = document.createElement('tr');
-        if (barCls) tr.className = barCls;
+        tr.className = `${barCls} ${varCls}`.trim();
         tr.onclick = () => openEditItem(idx);
         tr.innerHTML = `
-          <td><strong>${tx.beschreibung}</strong></td>
+          <td><strong>${displayTitle}</strong> ${varBadgeHtml}</td>
           <td class="right ${cls}"><strong>${fmt.format(tx.betrag)}</strong></td>
           <td class="right edit-hint">✎</td>
         `;
         desktopBody.appendChild(tr);
 
         const item = document.createElement('div');
-        item.className = `tx-item ${barCls}`.trim();
+        item.className = `tx-item ${barCls} ${varCls}`.trim();
         item.onclick = () => openEditItem(idx);
         item.innerHTML = `
           <div class="tx-left">
-            <div class="tx-title">${tx.beschreibung}</div>
+            <div class="tx-title">${displayTitle}</div>
+            ${varBadgeHtml}
           </div>
           <div class="tx-right">
             <span class="tx-amount ${cls}">${fmt.format(tx.betrag)}</span>
@@ -1688,6 +1776,17 @@
         });
     }
 
+    function buildFinalTitle(rawInput, typVal, catVal) {
+      const cleanBase = formatTitleDisplay(rawInput) || (typVal === 'Einnahme' ? 'Einnahme' : 'Ausgabe');
+      if (typVal !== 'Ausgabe' || catVal !== 'VAR') return cleanBase;
+
+      const low = cleanBase.toLowerCase();
+      if (low.includes('urlaub') || low.includes('sparen') || low.includes('bafög') || low.includes('bafoeg')) {
+        return cleanBase;
+      }
+      return `${cleanBase} (Variabel)`;
+    }
+
     document.getElementById('txForm').addEventListener('submit', function(e) {
       e.preventDefault();
       const rawAmount = document.getElementById('betrag').value.replace(',', '.');
@@ -1699,8 +1798,9 @@
       }
 
       const typVal = document.getElementById('typ').value;
+      const catVal = document.getElementById('expenseCategory').value;
       const signedBetrag = typVal === 'Ausgabe' ? -Math.abs(parsedAmount) : Math.abs(parsedAmount);
-      const beschreibungVal = document.getElementById('beschreibung').value.trim() || (typVal === 'Einnahme' ? 'Einnahme' : 'Ausgabe');
+      const beschreibungVal = buildFinalTitle(document.getElementById('beschreibung').value, typVal, catVal);
       const targetMonths = getTargetMonthsFromScope();
 
       const backupSnapshot = JSON.parse(JSON.stringify(monthsData));
@@ -1814,9 +1914,10 @@
       if (!editingItem) return;
       pendingBulkDelete = null;
       const targetMonths = getTargetMonthsFromScope();
+      const displayTitle = formatTitleDisplay(editingItem.beschreibung);
       document.getElementById('confirmDeleteText').textContent = targetMonths.length > 1
-        ? `Möchtest du "${editingItem.beschreibung}" aus ${targetMonths.length} ausgewählten Monaten löschen?`
-        : `Möchtest du "${editingItem.beschreibung}" wirklich aus "${selectedSheetName}" löschen?`;
+        ? `Möchtest du "${displayTitle}" aus ${targetMonths.length} ausgewählten Monaten löschen?`
+        : `Möchtest du "${displayTitle}" wirklich aus "${selectedSheetName}" löschen?`;
 
       document.getElementById('confirmDeleteModal').classList.add('open');
       document.getElementById('backdrop').classList.add('open');
