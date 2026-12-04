@@ -274,8 +274,13 @@
       font-weight: 700;
       margin-top: 4px;
       font-variant-numeric: tabular-nums;
+      color: var(--text);
     }
-    .hero-card .kpi-value { font-size: 32px; line-height: 1.15; }
+    .hero-card .kpi-value {
+      font-size: 32px;
+      line-height: 1.15;
+      color: #ffffff;
+    }
     .kpi-sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
 
     .without-konsum-line {
@@ -321,6 +326,7 @@
 
     .pos { color: var(--green); }
     .neg { color: var(--red); }
+    .neutral { color: var(--text-muted); }
     .hero-card .pos { color: #4ade80; }
     .hero-card .neg { color: #f87171; }
 
@@ -860,7 +866,7 @@
 
         <div class="kpi-card" id="incomeKpiCard" onclick="toggleKpiFilter('INCOME')">
           <div class="kpi-label">Einnahmen</div>
-          <div class="kpi-value pos" id="totalIncome">0,00 €</div>
+          <div class="kpi-value" id="totalIncome">0,00 €</div>
           <div class="kpi-sub">In diesem Monat</div>
         </div>
 
@@ -965,7 +971,6 @@
       }
     }
 
-    // Zentrale Slide- & Blur-Animation für Monatswechsel (für Wischen UND Dropdown)
     let touchStartX = 0;
     let touchStartY = 0;
     let swipeAxis = null;
@@ -1551,11 +1556,21 @@
 
       const surplusEl = document.getElementById('freeSurplus');
       surplusEl.textContent = fmt.format(freeSurplus);
-      surplusEl.className = 'kpi-value ' + (freeSurplus >= 0 ? 'pos' : 'neg');
+      if (Math.abs(freeSurplus) < 0.005) {
+        surplusEl.className = 'kpi-value';
+      } else {
+        surplusEl.className = 'kpi-value ' + (freeSurplus > 0 ? 'pos' : 'neg');
+      }
+
+      const incomeEl = document.getElementById('totalIncome');
+      incomeEl.textContent = fmt.format(totalIn);
+      incomeEl.className = totalIn > 0.005 ? 'kpi-value pos' : 'kpi-value';
+
+      const expenseEl = document.getElementById('totalExpense');
+      expenseEl.textContent = fmt.format(totalExpenseWithKonsum);
+      expenseEl.className = totalExpenseWithKonsum > 0.005 ? 'kpi-value neg' : 'kpi-value';
 
       document.getElementById('withoutKonsumText').textContent = `Ohne Konsum: ${fmt.format(withoutKonsum)}`;
-      document.getElementById('totalIncome').textContent = fmt.format(totalIn);
-      document.getElementById('totalExpense').textContent = fmt.format(totalExpenseWithKonsum);
 
       const q = document.getElementById('searchInput').value.toLowerCase().trim();
       const qNum = q.replace(',', '.');
@@ -1601,7 +1616,7 @@
           desktopBody.innerHTML = `
             <tr>
               <td><strong>Ausgaben</strong></td>
-              <td class="right neg"><strong>${fmt.format(0)}</strong></td>
+              <td class="right neutral"><strong>${fmt.format(0)}</strong></td>
               <td class="right"></td>
             </tr>
           `;
@@ -1611,7 +1626,7 @@
                 <div class="tx-title">Ausgaben</div>
               </div>
               <div class="tx-right">
-                <span class="tx-amount neg">${fmt.format(0)}</span>
+                <span class="tx-amount neutral">${fmt.format(0)}</span>
               </div>
             </div>
           `;
@@ -1628,9 +1643,10 @@
       tableEl.style.display = '';
 
       currentDisplayedItems.forEach((tx, idx) => {
-        const isPos = tx.betrag >= 0;
-        const cls = isPos ? 'pos' : 'neg';
-        const barCls = activeFilter === 'ALL' ? (isPos ? 'type-bar-pos' : 'type-bar-neg') : '';
+        const isZero = Math.abs(tx.betrag) < 0.005;
+        const isPos = tx.betrag > 0;
+        const cls = isZero ? 'neutral' : (isPos ? 'pos' : 'neg');
+        const barCls = activeFilter === 'ALL' && !isZero ? (isPos ? 'type-bar-pos' : 'type-bar-neg') : '';
 
         const tr = document.createElement('tr');
         if (barCls) tr.className = barCls;
