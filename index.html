@@ -870,9 +870,9 @@
           <div class="kpi-sub">In diesem Monat</div>
         </div>
 
-        <div class="kpi-card filter-active-expense" id="expenseKpiCard" onclick="toggleKpiFilter('EXPENSE')">
+        <div class="kpi-card" id="expenseKpiCard" onclick="toggleKpiFilter('EXPENSE')">
           <div class="kpi-label">Ausgaben</div>
-          <div class="kpi-value neg" id="totalExpense">0,00 €</div>
+          <div class="kpi-value" id="totalExpense">0,00 €</div>
           <div class="kpi-sub">Inkl. Konsum</div>
         </div>
       </section>
@@ -882,7 +882,7 @@
         <div class="list-header-bar" onclick="toggleEntriesCard()">
           <div class="list-header-title">
             <span>Beiträge</span>
-            <span class="filter-badge-label" id="activeFilterLabel">Ausgaben</span>
+            <span class="filter-badge-label" id="activeFilterLabel">Alle</span>
           </div>
           <button type="button" class="collapse-btn" aria-label="Ein-/Ausklappen">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
@@ -949,7 +949,7 @@
     let selectedScope = 'CURRENT';
     let selectedRefMonth = '';
     let selectedCopySource = '';
-    let activeFilter = 'EXPENSE';
+    let activeFilter = 'ALL';
     let editingItem = null;
     let currentDisplayedItems = [];
     let pendingBulkDelete = null;
@@ -1543,8 +1543,8 @@
       let totalIn = 0;
       let totalOut = 0;
       allItemsForMonth.forEach(item => {
-        if (item.betrag >= 0) totalIn += item.betrag;
-        else totalOut += Math.abs(item.betrag);
+        if (item.betrag > 0.005) totalIn += item.betrag;
+        else if (item.betrag < -0.005) totalOut += Math.abs(item.betrag);
       });
 
       const rawKonsum = document.getElementById('konsumBudget').value.replace(',', '.');
@@ -1576,8 +1576,9 @@
       const qNum = q.replace(',', '.');
 
       currentDisplayedItems = allItemsForMonth.filter(tx => {
-        if (activeFilter === 'EXPENSE' && tx.betrag >= 0) return false;
-        if (activeFilter === 'INCOME' && tx.betrag < 0) return false;
+        const isZero = Math.abs(tx.betrag) < 0.005;
+        if (activeFilter === 'EXPENSE' && !isZero && tx.betrag >= 0) return false;
+        if (activeFilter === 'INCOME' && !isZero && tx.betrag <= 0) return false;
 
         if (q) {
           const descMatch = tx.beschreibung.toLowerCase().includes(q);
@@ -1644,7 +1645,7 @@
 
       currentDisplayedItems.forEach((tx, idx) => {
         const isZero = Math.abs(tx.betrag) < 0.005;
-        const isPos = tx.betrag > 0;
+        const isPos = tx.betrag > 0.005;
         const cls = isZero ? 'neutral' : (isPos ? 'pos' : 'neg');
         const barCls = activeFilter === 'ALL' && !isZero ? (isPos ? 'type-bar-pos' : 'type-bar-neg') : '';
 
