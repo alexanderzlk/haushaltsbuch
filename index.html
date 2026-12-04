@@ -6,7 +6,7 @@
   <title>Haushaltsbuch</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icon.png">
-  ​<meta name="theme-color" content="#f1f5f9">
+  <meta name="theme-color" content="#f1f5f9">
   <style>
     :root {
       --bg: #f1f5f9;
@@ -1595,6 +1595,29 @@
       mobileBody.innerHTML = '';
 
       if (currentDisplayedItems.length === 0) {
+        if (activeFilter === 'EXPENSE' && !q) {
+          emptyEl.style.display = 'none';
+          tableEl.style.display = '';
+          desktopBody.innerHTML = `
+            <tr>
+              <td><strong>Ausgaben</strong></td>
+              <td class="right neg"><strong>${fmt.format(0)}</strong></td>
+              <td class="right"></td>
+            </tr>
+          `;
+          mobileBody.innerHTML = `
+            <div class="tx-item">
+              <div class="tx-left">
+                <div class="tx-title">Ausgaben</div>
+              </div>
+              <div class="tx-right">
+                <span class="tx-amount neg">${fmt.format(0)}</span>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
         tableEl.style.display = 'none';
         emptyEl.style.display = 'block';
         emptyEl.textContent = 'Keine Einträge in dieser Ansicht.';
